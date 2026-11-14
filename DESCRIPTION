@@ -1,0 +1,27 @@
+Package: RView
+Type: Package
+Title: Composable HTML Reports for R Objects
+Version: 1.0.0
+Authors@R: person("Amirali", "Satvati", role = c("aut", "cre"),
+    email = "amirali.satvati@gmail.com",
+    comment = "Statistics student at Ferdowsi University of Mashhad")
+Description: Compose responsive HTML reports from R objects using tables,
+    plots, cross-references, mathematical notation and branding controls.
+    Provides integrated convenience functions and evidence and decision
+    components, with English and Persian help: choose the language with rv_lang() and
+    browse an illustrated guide with rv_help().
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports: htmltools, base64enc, tools, stats, utils, graphics, grDevices
+Suggests: testthat (>= 3.0.0), ggplot2 (>= 3.4.0), ragg, gt, gtsummary,
+        htmlwidgets, stringi, rmarkdown
+URL: https://amiralisatvati.github.io/,
+        https://github.com/amiralisatvati,
+        https://www.linkedin.com/in/amirali-satvati/
+Config/testthat/edition: 3
+NeedsCompilation: no
+Packaged: 2026-11-14 16:52:26 UTC; root
+Author: Amirali Satvati [aut, cre] (Statistics student at Ferdowsi University
+    of Mashhad)
+Maintainer: Amirali Satvati <amirali.satvati@gmail.com>

@@ -1,0 +1,16 @@
+# Build artifacts
+build/
+*.tar.gz
+*.Rcheck/
+
+# RStudio and R
+.Rproj.user/
+.Rhistory
+.RData
+
+# Temporary files
+*.log
+*.tmp
+
+# Local release artifacts
+inst/release/
