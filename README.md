@@ -63,6 +63,10 @@ source(system.file("examples", "mic-assay-rview-report.R", package = "RView"),
 فایل ورودی ذخیره می‌کند. کاندید MIC90 فقط یک آستانهٔ غربالگری بر پایهٔ
 میانگین مهار ۹۰ درصدی است و جایگزین تعیین MIC استاندارد نیست.
 
+برای ساخت گزارش از خروجی‌های تحلیل خودتان نیز تابع عمومی `rview_mic_assay()`
+در دسترس است؛ کافی است نمودار، جدول آزمون‌ها، جدول کاندید MIC90 و متن تفسیر
+را به آن بدهید و شیء گزارش را با `rv_save()` ذخیره کنید.
+
 ### معرفی نویسنده
 
 ```r
@@ -128,6 +132,10 @@ source(system.file("examples", "mic-assay-rview-report.R", package = "RView"),
 The script prompts for the raw workbook and saves the HTML report and CSV
 outputs beside it. MIC90 is presented only as a 90%-mean-inhibition screening
 threshold, not as a formal MIC endpoint.
+
+For custom analyses, the exported `rview_mic_assay()` function can also
+compose the report directly from a plot, statistics table, MIC90 table, and
+written interpretation. Save the returned report with `rv_save()`.
 
 ### Limits
 
