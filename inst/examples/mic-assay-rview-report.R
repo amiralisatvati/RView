@@ -123,8 +123,10 @@ stat <- dat %>%
   dplyr::group_by(bacteria, conc) %>%
   dplyr::summarise(
     nano_mean = mean(inh[group == "Nano"], na.rm = TRUE),
-    cat_mean = mean(inh[group == "Catechin-loaded"], na.rm = TRUE),
-    p_raw = safe_welch(inh[group == "Nano"], inh[group == "Catechin-loaded"]),
+    cat_mean = if (dplyr::first(conc) == qc_conc) NA_real_ else
+      mean(inh[group == "Catechin-loaded"], na.rm = TRUE),
+    p_raw = if (dplyr::first(conc) == qc_conc) NA_real_ else
+      safe_welch(inh[group == "Nano"], inh[group == "Catechin-loaded"]),
     .groups = "drop"
   ) %>%
   dplyr::group_by(bacteria) %>%
@@ -156,10 +158,11 @@ stat <- dat %>%
 
 # 5. Provisional MIC90 and sub-MIC --------------------------------------------
 # Operational screen: lowest concentration with mean inhibition >= 90%.
-# This is not a formal MIC endpoint. The 62.5 ug/mL point is excluded pending
-# verification of the catechin blank recorded as 1.177 in the workbook.
+# This is not a formal MIC endpoint. Only the Catechin-loaded 62.5 ug/mL
+# observation is excluded pending verification of its recorded blank (1.177).
+# Nano data at 62.5 ug/mL remain eligible because their separate blank is valid.
 mic90 <- summ %>%
-  dplyr::filter(conc != qc_conc) %>%
+  dplyr::filter(!(group == "Catechin-loaded" & conc == qc_conc)) %>%
   dplyr::group_by(bacteria, group) %>%
   dplyr::summarise(
     MIC90_candidate = if (any(m >= 90, na.rm = TRUE)) {
@@ -173,19 +176,25 @@ sub_mic_summary <- summ %>%
   dplyr::left_join(mic90 %>% dplyr::select(bacteria, group, MIC90_candidate),
                    by = c("bacteria", "group")) %>%
   dplyr::filter(!is.na(MIC90_candidate), conc < MIC90_candidate,
-                conc != qc_conc) %>%
+                !(group == "Catechin-loaded" & conc == qc_conc)) %>%
   dplyr::arrange(bacteria, group, dplyr::desc(conc))
 
 sub_mic_replicates <- dat %>%
   dplyr::left_join(mic90 %>% dplyr::select(bacteria, group, MIC90_candidate),
                    by = c("bacteria", "group")) %>%
   dplyr::filter(!is.na(MIC90_candidate), conc < MIC90_candidate,
-                conc != qc_conc) %>%
+                !(group == "Catechin-loaded" & conc == qc_conc)) %>%
   dplyr::arrange(bacteria, group, dplyr::desc(conc), rep)
 
 # 6. Plot ---------------------------------------------------------------------
+plot_summ <- summ %>%
+  dplyr::filter(
+    conc %in% common,
+    !(group == "Catechin-loaded" & conc == qc_conc)
+  )
+
 p <- ggplot2::ggplot(
-  summ %>% dplyr::filter(conc %in% common),
+  plot_summ,
   ggplot2::aes(conc_f, m, fill = group)
 ) +
   ggplot2::geom_col(position = ggplot2::position_dodge(0.8), width = 0.72,
@@ -295,8 +304,8 @@ qc_result <- if (nrow(qc_rows)) {
   paste(vapply(seq_len(nrow(qc_rows)), function(i) {
     z <- qc_rows[i, ]
     sprintf(
-      "در %s و غلظت 62.5 µg/mL مقدار P خام برابر %s بود، اما این غلظت به دلیل بلانک غیرعادی از آزمون تأییدی و اصلاح Holm کنار گذاشته شد؛ بنابراین درباره معنی‌داری آن نتیجه‌گیری نمی‌شود.",
-      z$bacteria, format.pval(z$p_raw, digits = 3, eps = 0.0001)
+      "در %s و غلظت 62.5 µg/mL به دلیل بلانک غیرعادی، آزمون مقایسه‌ای انجام نشد و P-value گزارش نمی‌شود؛ این مشاهده تا زمان بازبینی داده خام کنار گذاشته شده است.",
+      z$bacteria
     )
   }, character(1)), collapse = "\n")
 } else "غلظت 62.5 µg/mL برای کنترل کیفیت علامت‌گذاری شده است."
@@ -318,13 +327,14 @@ summary_text <- c(
 
 method_text <- c(
   "درصد مهار رشد از رابطه (1 - (OD نمونه - OD بلانک) / (کنترل مثبت - کنترل منفی)) × 100 محاسبه شد. مقادیر نهایی به بازه صفر تا 100 درصد محدود شدند.",
+  "مقایسه آماری برای 8 غلظت قابل ارزیابی در هر باکتری انجام شد. مقدار P در غلظت 62.5 µg/mL محاسبه نشد، زیرا بلانک گروه Catechin-loaded در این غلظت نیازمند تأیید است. اصلاح Holm فقط بر 8 مقایسه معتبر هر باکتری اعمال شد.",
   "برای بازتولید تحلیل قبلی، کنترل‌های ثابت استفاده شدند: برای S. aureus کنترل مثبت 0.60 و منفی 0.10؛ برای B. cereus کنترل مثبت 0.80 و منفی 0.16. مقادیر کنترل مثبت و منفی اندازه‌گیری‌شده در فایل خام نیز جداگانه ممیزی شده‌اند و در جدول کنترل کیفیت آمده‌اند. این مقادیر ثابت باید با پروتکل آزمایش تطبیق داده شوند.",
   "کاندید MIC90 در این گزارش، کمترین غلظتی است که میانگین مهار آن به 90 درصد یا بیشتر رسیده است. این شاخص غربالگری جایگزین تعیین MIC استاندارد بر پایه مهار قابل مشاهده رشد نیست."
 )
 
 quality_text <- c(
-  "در فایل خام، مقدار بلانک نمونه Catechin-loaded در غلظت 62.5 µg/mL برابر 1.177 ثبت شده است که با مقادیر بلانک در غلظت‌های مجاور اختلاف زیادی دارد. این غلظت از محاسبه کاندید MIC90، جدول زیر-MIC و اصلاح آماری Holm حذف شده است؛ مقدار مهار مشاهده‌شده در نمودار با برچسب QC فقط برای شفافیت نمایش داده می‌شود و باید با داده خام دستگاه/پلیت بازبینی شود.",
-  "بنابراین نتیجه معنی‌داری در 62.5 µg/mL قطعی تلقی نمی‌شود. نتیجه آماری و غربالگری باید پس از تأیید بلانک و کنترل‌های آزمایشگاهی نهایی شوند.",
+  "در فایل خام، مقدار بلانک نمونه Catechin-loaded در غلظت 62.5 µg/mL برابر 1.177 ثبت شده است که با مقادیر بلانک در غلظت‌های مجاور اختلاف زیادی دارد. فقط مشاهده Catechin-loaded در این غلظت از نمودار، آزمون مقایسه‌ای، اصلاح Holm، کاندید MIC90 و جدول زیر-MIC کنار گذاشته شده است؛ مشاهده Nano در همین غلظت با بلانک اختصاصی خود حفظ شده است.",
+  "بنابراین برای مقایسه دو گروه در 62.5 µg/mL نتیجه معنی‌داری گزارش نمی‌شود. نتیجه آماری و غربالگری باید پس از تأیید بلانک و کنترل‌های آزمایشگاهی نهایی شوند.",
   "در تکرار سوم گروه Catechin-loaded برای S. aureus، کنترل مثبت اندازه‌گیری‌شده 0.546 و کنترل منفی 0.549 است؛ در نتیجه مخرج نرمال‌سازی منفی می‌شود. در این اسکریپت برای بازتولید تحلیل قبلی از کنترل‌های ثابت استفاده شده، اما این تکرار اندازه‌گیری‌شده باید پیش از تحلیل نهایی بررسی شود.",
   "این تحلیل از کنترل‌های ثابت تعیین‌شده در اسکریپت استفاده می‌کند و نه از کنترل‌های مستقل اندازه‌گیری‌شده برای هر تکرار. تغییر این فرض می‌تواند درصد مهار و نتایج بعدی را تغییر دهد."
 )
