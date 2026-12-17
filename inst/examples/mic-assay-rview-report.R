@@ -57,8 +57,22 @@ safe_welch <- function(x, y) {
            error = function(e) NA_real_)
 }
 
+control_audit <- function(raw, rows, group, bacteria) {
+  m <- as.matrix(raw[rows, 12:13])
+  storage.mode(m) <- "numeric"
+  data.frame(
+    bacteria = bacteria,
+    group = group,
+    replicate = seq_len(nrow(m)),
+    measured_positive = m[, 1],
+    measured_negative = m[, 2],
+    denominator = m[, 1] - m[, 2],
+    valid = is.finite(m[, 1]) & is.finite(m[, 2]) & (m[, 1] > m[, 2])
+  )
+}
+
 get_block <- function(raw, rows, blank_row, concs, group, bacteria, pos, neg) {
-  if (nrow(raw) < max(rows, blank_row) || ncol(raw) < 11L) {
+  if (nrow(raw) < max(rows, blank_row) || ncol(raw) < 13L) {
     stop("The sheet does not match the expected raw-data layout.", call. = FALSE)
   }
   m <- as.matrix(raw[rows, 2:11])
@@ -74,7 +88,7 @@ get_block <- function(raw, rows, blank_row, concs, group, bacteria, pos, neg) {
 }
 
 # 3. Import and calculate inhibition ------------------------------------------
-all_data <- lapply(names(sheets), function(bact) {
+all_results <- lapply(names(sheets), function(bact) {
   raw <- readxl::read_excel(
     file, sheet = unname(sheets[[bact]]), col_names = FALSE, skip = 2
   )
@@ -82,10 +96,16 @@ all_data <- lapply(names(sheets), function(bact) {
                     ctrl[[bact]]["pos"], ctrl[[bact]]["neg"])
   cat_loaded <- get_block(raw, 6:8, 9, conc_cat, "Catechin-loaded", bact,
                           ctrl[[bact]]["pos"], ctrl[[bact]]["neg"])
-  dplyr::bind_rows(nano, cat_loaded) %>%
+  assay_data <- dplyr::bind_rows(nano, cat_loaded) %>%
     dplyr::mutate(inh = inhibition(od, blank, pos, neg))
+  qc_data <- dplyr::bind_rows(
+    control_audit(raw, 1:3, "Nano", bact),
+    control_audit(raw, 6:8, "Catechin-loaded", bact)
+  )
+  list(data = assay_data, qc = qc_data)
 })
-dat <- dplyr::bind_rows(all_data)
+dat <- dplyr::bind_rows(lapply(all_results, `[[`, "data"))
+control_qc <- dplyr::bind_rows(lapply(all_results, `[[`, "qc"))
 
 # 4. Descriptive summaries and Welch tests ------------------------------------
 summ <- dat %>%
@@ -109,11 +129,22 @@ stat <- dat %>%
   ) %>%
   dplyr::group_by(bacteria) %>%
   dplyr::mutate(
-    p_holm = stats::p.adjust(p_raw, method = "holm"),
-    sig = stars(p_holm),
+    p_holm = {
+      adjusted <- rep(NA_real_, length(p_raw))
+      eligible <- conc != qc_conc & is.finite(p_raw)
+      adjusted[eligible] <- stats::p.adjust(p_raw[eligible], method = "holm")
+      adjusted
+    },
+    sig = dplyr::case_when(
+      conc == qc_conc ~ "QC",
+      is.na(p_holm) ~ "NA",
+      TRUE ~ stars(p_holm)
+    ),
     qc_status = ifelse(conc == qc_conc,
-                       "نیازمند بازبینی بلانک", "بدون هشدار ثبت‌شده"),
+                       "از آزمون تأییدی کنار گذاشته شد: بلانک مشکوک",
+                       "بدون هشدار ثبت‌شده"),
     label = dplyr::case_when(
+      conc == qc_conc ~ "QC",
       is.na(p_holm) ~ "NA",
       sig == "ns" ~ "ns",
       TRUE ~ paste0(sig, " | P=", format.pval(p_holm, digits = 3, eps = 0.001))
@@ -181,7 +212,7 @@ p <- ggplot2::ggplot(
     x = "Concentration (µg/mL)", y = "Growth inhibition (%)", fill = NULL,
     title = "MIC assay: Nano vs Catechin-loaded",
     subtitle = "Mean ± SD; Welch t-test; Holm-adjusted P-values",
-    caption = "62.5 µg/mL catechin blank requires verification; interpret provisionally."
+    caption = "62.5 µg/mL catechin blank requires verification; point marked QC."
   ) +
   ggplot2::theme_classic(base_size = 11) +
   ggplot2::theme(
@@ -246,8 +277,7 @@ roles_sub <- stats::setNames(
 # 8. Automatically generated report text --------------------------------------
 primary_sig <- stat %>%
   dplyr::filter(conc != qc_conc, !is.na(p_holm), p_holm < 0.05)
-qc_sig <- stat %>%
-  dplyr::filter(conc == qc_conc, !is.na(p_holm), p_holm < 0.05)
+qc_rows <- stat %>% dplyr::filter(conc == qc_conc)
 
 sig_text <- if (nrow(primary_sig)) {
   paste(vapply(seq_len(nrow(primary_sig)), function(i) {
@@ -261,15 +291,15 @@ sig_text <- if (nrow(primary_sig)) {
   }, character(1)), collapse = "\n")
 } else "پس از اصلاح Holm، اختلاف معنی‌داری در مقایسه‌های بدون هشدار کنترل کیفیت مشاهده نشد."
 
-qc_result <- if (nrow(qc_sig)) {
-  paste(vapply(seq_len(nrow(qc_sig)), function(i) {
-    z <- qc_sig[i, ]
+qc_result <- if (nrow(qc_rows)) {
+  paste(vapply(seq_len(nrow(qc_rows)), function(i) {
+    z <- qc_rows[i, ]
     sprintf(
-      "در %s و غلظت 62.5 µg/mL اختلاف آماری ثبت شد (P اصلاح‌شده = %s)، اما به دلیل بلانک غیرعادی این غلظت، نتیجه موقت است و باید بازبینی شود.",
-      z$bacteria, format.pval(z$p_holm, digits = 3, eps = 0.0001)
+      "در %s و غلظت 62.5 µg/mL مقدار P خام برابر %s بود، اما این غلظت به دلیل بلانک غیرعادی از آزمون تأییدی و اصلاح Holm کنار گذاشته شد؛ بنابراین درباره معنی‌داری آن نتیجه‌گیری نمی‌شود.",
+      z$bacteria, format.pval(z$p_raw, digits = 3, eps = 0.0001)
     )
   }, character(1)), collapse = "\n")
-} else "در غلظت 62.5 µg/mL اختلاف معنی‌داری ثبت نشد؛ با این حال بلانک این غلظت نیازمند بررسی است."
+} else "غلظت 62.5 µg/mL برای کنترل کیفیت علامت‌گذاری شده است."
 
 mic_text <- paste(vapply(seq_len(nrow(mic90)), function(i) {
   z <- mic90[i, ]
@@ -280,7 +310,7 @@ mic_text <- paste(vapply(seq_len(nrow(mic90)), function(i) {
 
 summary_text <- c(
   "در این مطالعه، درصد مهار رشد دو باکتری B. cereus و S. aureus پس از مواجهه با نانوذره خالص (Nano) و نانوذره بارگذاری‌شده با کاتچین (Catechin-loaded) در غلظت‌های مختلف بررسی شد. نتایج به‌صورت میانگین ± انحراف معیار و با سه تکرار در هر گروه گزارش شده‌اند.",
-  "مقایسه دو گروه در غلظت‌های مشترک با آزمون t ولچ انجام شد. برای کنترل خطای مقایسه‌های متعدد، مقادیر P با روش Holm درون هر باکتری و در میان 9 غلظت مشترک اصلاح شدند.",
+  "مقایسه دو گروه در غلظت‌های مشترک با آزمون t ولچ انجام شد. برای کنترل خطای مقایسه‌های متعدد، مقادیر P با روش Holm درون هر باکتری و در میان 8 غلظت قابل ارزیابی اصلاح شدند. غلظت 62.5 به دلیل هشدار کنترل کیفیت از آزمون تأییدی کنار گذاشته شد.",
   paste0("نتیجه مقایسه‌های بدون هشدار کنترل کیفیت: ", sig_text),
   paste0("نتیجه غلظت دارای هشدار کنترل کیفیت: ", qc_result),
   paste0("کاندیدهای غربالگری بر اساس میانگین مهار حداقل 90 درصد: ", mic_text, ".")
@@ -288,13 +318,14 @@ summary_text <- c(
 
 method_text <- c(
   "درصد مهار رشد از رابطه (1 - (OD نمونه - OD بلانک) / (کنترل مثبت - کنترل منفی)) × 100 محاسبه شد. مقادیر نهایی به بازه صفر تا 100 درصد محدود شدند.",
-  "در این تحلیل، کنترل‌های ثابت مطابق محاسبه اولیه استفاده شدند: برای S. aureus کنترل مثبت 0.60 و منفی 0.10؛ برای B. cereus کنترل مثبت 0.80 و منفی 0.16. این مقادیر باید با پروتکل آزمایش و تعریف کنترل‌ها تطبیق داده شوند.",
+  "برای بازتولید تحلیل قبلی، کنترل‌های ثابت استفاده شدند: برای S. aureus کنترل مثبت 0.60 و منفی 0.10؛ برای B. cereus کنترل مثبت 0.80 و منفی 0.16. مقادیر کنترل مثبت و منفی اندازه‌گیری‌شده در فایل خام نیز جداگانه ممیزی شده‌اند و در جدول کنترل کیفیت آمده‌اند. این مقادیر ثابت باید با پروتکل آزمایش تطبیق داده شوند.",
   "کاندید MIC90 در این گزارش، کمترین غلظتی است که میانگین مهار آن به 90 درصد یا بیشتر رسیده است. این شاخص غربالگری جایگزین تعیین MIC استاندارد بر پایه مهار قابل مشاهده رشد نیست."
 )
 
 quality_text <- c(
-  "در فایل خام، مقدار بلانک نمونه Catechin-loaded در غلظت 62.5 µg/mL برابر 1.177 ثبت شده است که با مقادیر بلانک در غلظت‌های مجاور اختلاف زیادی دارد. این غلظت از محاسبه کاندید MIC90 و جدول زیر-MIC حذف شده، اما مقدار آن در نمودار و آزمون آماری اولیه باقی مانده و باید با داده خام دستگاه/پلیت بازبینی شود.",
+  "در فایل خام، مقدار بلانک نمونه Catechin-loaded در غلظت 62.5 µg/mL برابر 1.177 ثبت شده است که با مقادیر بلانک در غلظت‌های مجاور اختلاف زیادی دارد. این غلظت از محاسبه کاندید MIC90، جدول زیر-MIC و اصلاح آماری Holm حذف شده است؛ مقدار مهار مشاهده‌شده در نمودار با برچسب QC فقط برای شفافیت نمایش داده می‌شود و باید با داده خام دستگاه/پلیت بازبینی شود.",
   "بنابراین نتیجه معنی‌داری در 62.5 µg/mL قطعی تلقی نمی‌شود. نتیجه آماری و غربالگری باید پس از تأیید بلانک و کنترل‌های آزمایشگاهی نهایی شوند.",
+  "در تکرار سوم گروه Catechin-loaded برای S. aureus، کنترل مثبت اندازه‌گیری‌شده 0.546 و کنترل منفی 0.549 است؛ در نتیجه مخرج نرمال‌سازی منفی می‌شود. در این اسکریپت برای بازتولید تحلیل قبلی از کنترل‌های ثابت استفاده شده، اما این تکرار اندازه‌گیری‌شده باید پیش از تحلیل نهایی بررسی شود.",
   "این تحلیل از کنترل‌های ثابت تعیین‌شده در اسکریپت استفاده می‌کند و نه از کنترل‌های مستقل اندازه‌گیری‌شده برای هر تکرار. تغییر این فرض می‌تواند درصد مهار و نتایج بعدی را تغییر دهد."
 )
 
@@ -332,6 +363,21 @@ sub_table <- if (nrow(sub_mic_report)) {
   rv_text("برای گروه‌هایی که کاندید MIC90 ندارند، غلظت زیر-MIC بر اساس این آستانه قابل محاسبه نیست.")
 }
 
+control_report <- data.frame(
+  bacteria = control_qc$bacteria,
+  group = control_qc$group,
+  replicate = control_qc$replicate,
+  positive_OD = control_qc$measured_positive,
+  negative_OD = control_qc$measured_negative,
+  denominator = control_qc$denominator,
+  status = ifelse(control_qc$valid, "قابل قبول", "نامعتبر؛ بازبینی شود"),
+  check.names = FALSE
+)
+names(control_report) <- c(
+  "باکتری", "گروه", "تکرار", "کنترل مثبت (OD)",
+  "کنترل منفی (OD)", "اختلاف کنترل‌ها", "وضعیت"
+)
+
 items <- list(
   "خلاصه اجرایی" = rv_box(rv_text(summary_text), type = "result", title = "خلاصه نتایج"),
   "نمودار مهار رشد" = rview_plot(
@@ -340,6 +386,11 @@ items <- list(
     caption = "میانگین ± انحراف معیار؛ آزمون Welch و مقادیر P اصلاح‌شده با Holm"
   ),
   "نتایج آزمون آماری" = stat_table,
+  "ممیزی کنترل‌های آزمایش" = rview_table(
+    control_report,
+    caption = "کنترل‌های مثبت و منفی اندازه‌گیری‌شده در فایل خام؛ ممیزی مستقل از کنترل‌های ثابت",
+    style = "academic", interactive = FALSE
+  ),
   "غربالگری MIC90" = mic_table,
   "غلظت‌های زیر کاندید" = sub_table,
   "روش محاسبه" = rv_text(method_text),
@@ -367,6 +418,8 @@ rv_save(report, file = report_file, single = has_pandoc,
 write.csv(dat, file.path(out_dir, "MIC_replicate_data.csv"),
           row.names = FALSE, fileEncoding = "UTF-8")
 write.csv(stat, file.path(out_dir, "MIC_statistics.csv"),
+          row.names = FALSE, fileEncoding = "UTF-8")
+write.csv(control_qc, file.path(out_dir, "MIC_control_quality.csv"),
           row.names = FALSE, fileEncoding = "UTF-8")
 write.csv(mic90, file.path(out_dir, "MIC90_screening_candidates.csv"),
           row.names = FALSE, fileEncoding = "UTF-8")
