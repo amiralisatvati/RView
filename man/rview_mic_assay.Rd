@@ -6,7 +6,8 @@
 Build a client-facing RView report from a MIC assay analysis. The report
 combines a growth-inhibition plot, group-comparison statistics, provisional
 MIC90 screening, optional sub-MIC and control-quality tables, and narrative
-interpretation.
+interpretation.\cr\strong{فارسی:} این تابع نمودار، جدول‌های آماری و MIC90، ممیزی کنترل‌ها
+و متن تفسیر را در یک گزارش HTML فارسی یا انگلیسی ترکیب می‌کند.
 }
 \usage{
 rview_mic_assay(
@@ -29,6 +30,7 @@ rview_mic_assay(
   plot_width = 11,
   plot_height = 6.5,
   plot_dpi = 220,
+  plot_caption = NULL,
   interactive = FALSE,
   page_size = 10L
 )
@@ -53,6 +55,7 @@ rview_mic_assay(
 \item{plot_width}{Plot width in inches.}
 \item{plot_height}{Plot height in inches.}
 \item{plot_dpi}{Plot resolution in dots per inch.}
+\item{plot_caption}{Optional caption displayed below the plot.}
 \item{interactive}{Whether report tables should be interactive.}
 \item{page_size}{Number of rows per interactive table page.}
 }
@@ -66,7 +69,10 @@ table, plot, and callout components. It does not calculate inhibition,
 perform statistical tests, or estimate MIC values; those analyses must be
 provided in the supplied data frames and narrative text. MIC90 values should
 be labeled as provisional screening candidates when based on an operational
-mean-inhibition threshold rather than a formal MIC endpoint.
+mean-inhibition threshold rather than a formal MIC endpoint.\cr\strong{فارسی:}
+محاسبات مهار رشد، آزمون آماری و تعیین MIC در این تابع انجام نمی‌شوند؛ خروجی این
+تحلیل‌ها باید به‌صورت جدول و متن به تابع داده شوند. کاندید MIC90 نیز باید به‌عنوان
+شاخص غربالگری موقت گزارش شود.
 }
 \seealso{\code{\link{rv}}, \code{\link{rv_save}}, \code{\link{rview_plot}},
 \code{\link{rview_table}}, \code{\link{rview_report}}}
