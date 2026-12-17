@@ -392,6 +392,7 @@ report <- rview_mic_assay(
   plot_width = 11,
   plot_height = 6.5,
   plot_dpi = 220,
+  plot_caption = "میانگین ± انحراف معیار؛ آزمون Welch و مقادیر P اصلاح‌شده با Holm",
   interactive = FALSE
 )
 
