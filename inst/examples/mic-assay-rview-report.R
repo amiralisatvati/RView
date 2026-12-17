@@ -24,7 +24,8 @@ ctrl <- list(
   "S. aureus" = c(pos = 0.60, neg = 0.10),
   "B. cereus" = c(pos = 0.80, neg = 0.16)
 )
-sheets <- c("S. aureus" = 1, "B. cereus" = 2)
+sheets <- c("S. aureus" = "خوانش الایزا staph",
+            "B. cereus" = "خوانش الایزا bacilos")
 conc_nano <- c(16000, 8000, 4000, 2000, 1000, 500, 250, 125, 62.5, 31.25)
 conc_cat  <- c(8000, 4000, 2000, 1000, 500, 250, 125, 62.5, 31.25, 15.625)
 common <- intersect(conc_nano, conc_cat)
