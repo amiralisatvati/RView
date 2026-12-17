@@ -353,26 +353,6 @@ cfg <- rview_config(
   typography = list(family = "Vazirmatn", base_size = 16)
 )
 
-stat_table <- rview_table(
-  stat_report, roles = roles_stat,
-  caption = "مقایسه Nano و Catechin-loaded در غلظت‌های مشترک",
-  style = "academic", interactive = TRUE, page_size = 10
-)
-mic_table <- rview_table(
-  mic90_report,
-  caption = "کاندید غربالگری بر اساس میانگین مهار حداقل 90 درصد",
-  style = "academic", interactive = FALSE
-)
-sub_table <- if (nrow(sub_mic_report)) {
-  rview_table(
-    sub_mic_report, roles = roles_sub,
-    caption = "خلاصه مهار در غلظت‌های پایین‌تر از کاندید MIC90",
-    style = "academic", interactive = TRUE, page_size = 10
-  )
-} else {
-  rv_text("برای گروه‌هایی که کاندید MIC90 ندارند، غلظت زیر-MIC بر اساس این آستانه قابل محاسبه نیست.")
-}
-
 control_report <- data.frame(
   bacteria = control_qc$bacteria,
   group = control_qc$group,
@@ -388,33 +368,32 @@ names(control_report) <- c(
   "کنترل منفی (OD)", "اختلاف کنترل‌ها", "وضعیت"
 )
 
-items <- list(
-  "خلاصه اجرایی" = rv_box(rv_text(summary_text), type = "result", title = "خلاصه نتایج"),
-  "نمودار مهار رشد" = rview_plot(
-    p, width = 11, height = 6.5, dpi = 220,
-    alt = "مقایسه درصد مهار رشد Nano و Catechin-loaded در دو باکتری",
-    caption = "میانگین ± انحراف معیار؛ آزمون Welch و مقادیر P اصلاح‌شده با Holm"
-  ),
-  "نتایج آزمون آماری" = stat_table,
-  "ممیزی کنترل‌های آزمایش" = rview_table(
-    control_report,
-    caption = "کنترل‌های مثبت و منفی اندازه‌گیری‌شده در فایل خام؛ ممیزی مستقل از کنترل‌های ثابت",
-    style = "academic", interactive = FALSE
-  ),
-  "غربالگری MIC90" = mic_table,
-  "غلظت‌های زیر کاندید" = sub_table,
-  "روش محاسبه" = rv_text(method_text),
-  "محدودیت‌ها و کنترل کیفیت" = rv_box(
-    rv_text(quality_text), type = "warning",
-    title = "موارد لازم برای تأیید پیش از نتیجه‌گیری نهایی"
-  )
+roles_control <- stats::setNames(
+  c("text", "text", "count", "estimate", "estimate", "estimate", "text"),
+  names(control_report)
 )
 
-report <- do.call(rv, c(items, list(
+report <- rview_mic_assay(
+  plot = p,
+  statistics = stat_report,
+  mic90 = mic90_report,
+  summary_text = summary_text,
+  method_text = method_text,
+  quality_text = quality_text,
+  sub_mic = if (nrow(sub_mic_report)) sub_mic_report else NULL,
+  control_qc = control_report,
+  statistics_roles = roles_stat,
+  sub_mic_roles = roles_sub,
+  control_qc_roles = roles_control,
   title = "گزارش آزمون مهار رشد باکتریایی (MIC Assay)",
-  author = NULL, lang = "fa", theme = "light", config = cfg,
+  lang = "fa",
+  theme = "light",
+  config = cfg,
+  plot_width = 11,
+  plot_height = 6.5,
+  plot_dpi = 220,
   interactive = FALSE
-)))
+)
 
 # 10. Export ------------------------------------------------------------------
 report_file <- file.path(out_dir, "MIC_Assay_RView_Report.html")
