@@ -45,6 +45,24 @@ rv_help("rv_table")  # پرش مستقیم به یک تابع
 `options(RView.lang = "fa")` را در `.Rprofile` بگذارید. متن راهنما در `data-raw/parts/` است و با
 `Rscript data-raw/help.R` دوباره ساخته می‌شود.
 
+### نمونهٔ تحلیل MIC و گزارش زیستی
+
+یک مثال آماده برای محاسبهٔ درصد مهار رشد، آزمون Welch با اصلاح Holm،
+غربالگری کاندید MIC90 و ساخت گزارش فارسی HTML در مسیر
+`inst/examples/mic-assay-rview-report.R` قرار دارد.
+
+پس از نصب RView و وابستگی‌های مثال، اسکریپت را اجرا کنید:
+
+```r
+install.packages(c("readxl", "dplyr", "ggplot2"))
+source(system.file("examples", "mic-assay-rview-report.R", package = "RView"),
+       encoding = "UTF-8")
+```
+
+اسکریپت محل فایل اکسل خام را می‌پرسد و گزارش HTML و فایل‌های CSV را کنار
+فایل ورودی ذخیره می‌کند. کاندید MIC90 فقط یک آستانهٔ غربالگری بر پایهٔ
+میانگین مهار ۹۰ درصدی است و جایگزین تعیین MIC استاندارد نیست.
+
 ### معرفی نویسنده
 
 ```r
@@ -92,6 +110,24 @@ rv_help("rv_table")  # jump straight to one function
 Two functions are enough to start: `rv()` and `rv_save()`. Without a choice, help is Persian on a
 Persian system and English otherwise. Keep it with `options(RView.lang = "fa")` in `.Rprofile`.
 The help text lives in `data-raw/parts/`; rebuild it with `Rscript data-raw/help.R`.
+
+### MIC assay report example
+
+A ready-to-run example for growth-inhibition calculations, Welch tests with
+Holm adjustment, provisional MIC90 screening, and a Persian HTML report is
+available at `inst/examples/mic-assay-rview-report.R`.
+
+After installing RView and the example dependencies, run:
+
+```r
+install.packages(c("readxl", "dplyr", "ggplot2"))
+source(system.file("examples", "mic-assay-rview-report.R", package = "RView"),
+       encoding = "UTF-8")
+```
+
+The script prompts for the raw workbook and saves the HTML report and CSV
+outputs beside it. MIC90 is presented only as a 90%-mean-inhibition screening
+threshold, not as a formal MIC endpoint.
 
 ### Limits
 
