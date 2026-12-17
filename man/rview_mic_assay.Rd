@@ -6,7 +6,9 @@
 Build a client-facing RView report from a MIC assay analysis. The report
 combines a growth-inhibition plot, group-comparison statistics, provisional
 MIC90 screening, optional sub-MIC and control-quality tables, and narrative
-interpretation.\cr\strong{فارسی:} این تابع نمودار، جدول‌های آماری و MIC90، ممیزی کنترل‌ها
+interpretation.
+
+\strong{فارسی:} این تابع نمودار، جدول‌های آماری و MIC90، ممیزی کنترل‌ها
 و متن تفسیر را در یک گزارش HTML فارسی یا انگلیسی ترکیب می‌کند.
 }
 \usage{
@@ -69,7 +71,9 @@ table, plot, and callout components. It does not calculate inhibition,
 perform statistical tests, or estimate MIC values; those analyses must be
 provided in the supplied data frames and narrative text. MIC90 values should
 be labeled as provisional screening candidates when based on an operational
-mean-inhibition threshold rather than a formal MIC endpoint.\cr\strong{فارسی:}
+mean-inhibition threshold rather than a formal MIC endpoint.
+
+\strong{فارسی:}
 محاسبات مهار رشد، آزمون آماری و تعیین MIC در این تابع انجام نمی‌شوند؛ خروجی این
 تحلیل‌ها باید به‌صورت جدول و متن به تابع داده شوند. کاندید MIC90 نیز باید به‌عنوان
 شاخص غربالگری موقت گزارش شود.
