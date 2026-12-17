@@ -16,6 +16,7 @@
 #' @param statistics_roles,sub_mic_roles,control_qc_roles Optional named vectors of RView table roles.
 #' @param title,author,lang,theme,config Standard RView report settings.
 #' @param plot_width,plot_height,plot_dpi Plot rendering dimensions.
+#' @param plot_caption Optional plot caption.
 #' @param interactive Whether report tables should be interactive.
 #' @param page_size Number of rows per interactive table page.
 #' @return An object of class rview, ready for rv_save().
@@ -40,6 +41,7 @@ rview_mic_assay <- function(
   plot_width = 11,
   plot_height = 6.5,
   plot_dpi = 220,
+  plot_caption = NULL,
   interactive = FALSE,
   page_size = 10L
 ) {
@@ -77,6 +79,8 @@ rview_mic_assay <- function(
   check_text(summary_text, "summary_text")
   check_text(method_text, "method_text")
   check_text(quality_text, "quality_text")
+  if (!is.null(plot_caption)) .rv_scalar(plot_caption, "plot_caption")
+  lang <- .rv_scalar(lang, "lang")
   check_roles(statistics_roles, statistics, "statistics_roles")
   if (!is.null(sub_mic)) check_roles(sub_mic_roles, sub_mic, "sub_mic_roles")
   if (!is.null(control_qc)) check_roles(control_qc_roles, control_qc, "control_qc_roles")
@@ -106,7 +110,8 @@ rview_mic_assay <- function(
   )
   items[[labels$plot]] <- rview_plot(
     plot, width = plot_width, height = plot_height, dpi = plot_dpi,
-    alt = if (fa) "نمودار درصد مهار رشد در آزمون MIC" else "MIC assay growth-inhibition plot"
+    alt = if (fa) "نمودار درصد مهار رشد در آزمون MIC" else "MIC assay growth-inhibition plot",
+    caption = plot_caption
   )
   items[[labels$statistics]] <- rview_table(
     statistics, roles = statistics_roles,
