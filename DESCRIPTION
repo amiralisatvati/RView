@@ -15,7 +15,7 @@ Encoding: UTF-8
 Depends: R (>= 4.1.0)
 Imports: htmltools, base64enc, tools, stats, utils, graphics, grDevices
 Suggests: testthat (>= 3.0.0), ggplot2 (>= 3.4.0), ragg, gt, gtsummary,
-        htmlwidgets, stringi, rmarkdown
+        htmlwidgets, stringi, rmarkdown, readxl, dplyr
 URL: https://amiralisatvati.github.io/,
         https://github.com/amiralisatvati,
         https://www.linkedin.com/in/amirali-satvati/
